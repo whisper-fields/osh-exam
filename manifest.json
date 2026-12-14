@@ -1,0 +1,26 @@
+{
+  "name": "衝刺測驗通｜通用離線測驗 PWA",
+  "short_name": "衝刺測驗通",
+  "description": "免帳號、純離線、支援獨立錯題小資料庫、SRS 間隔複習、同考點弱點特訓與多題庫擴充的行動練習 App。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F7FA",
+  "theme_color": "#1E3A5F",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

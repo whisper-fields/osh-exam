@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1E3A5F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="衝刺測驗通">
+  <title>衝刺測驗通｜通用離線測驗 PWA</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand-wrap">
+      <div class="brand-title">
+        <span>衝刺測驗通</span>
+        <span class="offline-dot" id="netStatusPill">離線就緒</span>
+      </div>
+      <div class="deck-pill" id="headerDeckName">載入題庫中...</div>
+    </div>
+    <div class="header-right">
+      <button class="header-btn hidden" id="installPwaBtn" onclick="triggerInstallPWA()">安裝 App</button>
+      <button class="header-btn" onclick="openDeckSwitcherModal()">切換題庫</button>
+    </div>
+  </div>
+</header>
+
+<main class="app-main">
+  <!-- ==================== Tab 1: 今日任務 ==================== -->
+  <section id="view-home">
+    <div class="card hero-card">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">距離目標測驗</div>
+          <div class="hero-days" id="heroCountdown">尚未設定</div>
+          <div class="hero-label" id="heroExamDateLbl" style="margin-top:4px;">點右下角「設定」輸入考試日期</div>
+        </div>
+        <button class="header-btn" onclick="switchTab('settings')">調整計畫</button>
+      </div>
+      <div class="hero-metrics">
+        <div>
+          <div class="hero-m-val" id="heroTodayDone">0 / 60</div>
+          <div class="hero-m-lbl">今日練題進度</div>
+        </div>
+        <div>
+          <div class="hero-m-val" id="heroEstScore">-- 分</div>
+          <div class="hero-m-lbl">預估實戰分數</div>
+        </div>
+        <div>
+          <div class="hero-m-val" id="heroCoverage">0%</div>
+          <div class="hero-m-lbl">核心題涵蓋率</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">今日四步衝刺清單</span></div>
+
+      <div class="mission-item">
+        <div class="mission-info">
+          <div class="mission-name">1. 複習今日到期錯題（SRS 排程）</div>
+          <div class="mission-sub" id="mDueSub">目前有 0 題到期，須連續答對達門檻才畢業</div>
+        </div>
+        <button class="btn btn-amber btn-sm" onclick="startDueMistakeDrill()">開始複習</button>
+      </div>
+
+      <div class="mission-item">
+        <div class="mission-info">
+          <div class="mission-name">2. 背誦弱點考點字卡</div>
+          <div class="mission-sub" id="mCardSub">優先複習你最容易答錯的法條數字卡</div>
+        </div>
+        <button class="btn btn-soft btn-sm" onclick="switchTab('cards')">翻卡背誦</button>
+      </div>
+
+      <div class="mission-item">
+        <div class="mission-info">
+          <div class="mission-name">3. 智慧刷新考題（20 題／輪）</div>
+          <div class="mission-sub" id="mRefreshSub">優先出「未做新題＋弱點考點」，選項自動洗牌</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="startSmartRefresh(20)">立即刷新</button>
+      </div>
+
+      <div class="mission-item" id="missionCalcRow">
+        <div class="mission-info">
+          <div class="mission-name">4. 動態計算無限練（每日 5 題）</div>
+          <div class="mission-sub">FR / SR / FSI / 總工時 / 急救人數隨機換數值</div>
+        </div>
+        <button class="btn btn-teal btn-sm" onclick="openCalcRunner()">計算特訓</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">目前弱點考點 Top 5（點選直接重點加強）</span>
+      </div>
+      <div id="homeWeakTopics"></div>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 2: 刷新考題與考場 ==================== -->
+  <section id="view-practice" class="hidden">
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">智慧刷新考題（防背位置）</span></div>
+      <p style="font-size:0.86rem; color:var(--muted); margin:0 0 12px;">
+        每次刷新皆依「未做新題 ＞ 弱點考點 ＞ 久未複習」智慧抽題，並隨機打散四個選項順序。
+      </p>
+      <div class="form-grid two" style="margin-bottom:10px;">
+        <div>
+          <label class="field-lbl">單元範圍</label>
+          <select id="pracUnitSel"></select>
+        </div>
+        <div>
+          <label class="field-lbl">每次刷新題數</label>
+          <select id="pracCountSel">
+            <option value="10">零碎快練 10 題</option>
+            <option value="20" selected>標準衝刺 20 題</option>
+            <option value="30">深度連練 30 題</option>
+            <option value="50">高強度 50 題</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="chip-wrap" style="margin-bottom:12px;">
+        <button class="chip" id="fltOnlyNewLaw" onclick="togglePracFilter('only2026')">只練 2026 新法</button>
+        <button class="chip" id="fltOnlyMust" onclick="togglePracFilter('onlyMust')">只練高頻必考</button>
+        <button class="chip" id="fltOnlyOfficial" onclick="togglePracFilter('onlyOfficial')">只練官方試題</button>
+        <button class="chip active" id="fltExcludeExt" onclick="togglePracFilter('excludeExt')">排除乙級延伸</button>
+        <button class="chip" id="fltOnlyUnseen" onclick="togglePracFilter('onlyUnseen')">只出未做新題</button>
+      </div>
+
+      <div style="font-size:0.82rem; color:var(--slate); margin-bottom:10px;" id="pracPoolStat">符合條件題庫：-- 題</div>
+      <button class="btn btn-primary btn-block" onclick="startSmartRefresh()">刷新一輪新考題</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">全真計時模擬考</span></div>
+      <p style="font-size:0.86rem; color:var(--muted); margin:0 0 10px;" id="mockSpecDesc">
+        依當前題庫規格：80 題單選、限時 100 分鐘、60 分及格、75 分安全過關線；答錯自動收入獨立錯題小資料庫。
+      </p>
+      <div style="margin-bottom:10px;">
+        <label class="field-lbl">抽題模式</label>
+        <select id="mockModeSel">
+          <option value="CORE">★ 核心考點精準隨機抽卷（排除乙級延伸）</option>
+          <option value="OFFICIAL">官方試題精準隨機抽卷</option>
+          <option value="ALL">全題庫大亂鬥隨機抽卷</option>
+        </select>
+      </div>
+      <button class="btn btn-success btn-block" onclick="startMockExam()">開始計時模擬考</button>
+    </div>
+
+    <div class="card" id="pracCalcCard">
+      <div class="card-title"><span class="card-title-bar">動態計算無限產生器</span></div>
+      <p style="font-size:0.86rem; color:var(--muted); margin:0 0 10px;">
+        每次刷新隨機變換人數、工時、跨週末日期與干擾項，專攻 FR／SR 無條件捨去、FSI、總經歷工時與急救人數配置。
+      </p>
+      <button class="btn btn-teal btn-block" onclick="openCalcRunner()">進入動態計算無限練</button>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 3: 獨立錯題小資料庫 ==================== -->
+  <section id="view-mistakes" class="hidden">
+    <div class="kpi-grid four">
+      <div class="kpi-box danger">
+        <div class="kpi-val" id="mkActiveCnt">0</div>
+        <div class="kpi-lbl">待複習錯題</div>
+      </div>
+      <div class="kpi-box warn">
+        <div class="kpi-val" id="mkDueCnt">0</div>
+        <div class="kpi-lbl">今日到期(SRS)</div>
+      </div>
+      <div class="kpi-box danger">
+        <div class="kpi-val" id="mkStubbornCnt">0</div>
+        <div class="kpi-lbl">頑固紅燈(錯≧2)</div>
+      </div>
+      <div class="kpi-box ok">
+        <div class="kpi-val" id="mkMasteredCnt">0</div>
+        <div class="kpi-lbl">已畢業攻克</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">四大重點加強特訓</span>
+        <span style="font-size:0.78rem; color:var(--muted);" id="mkRuleHint">畢業門檻：連對 2 次</span>
+      </div>
+      <div class="form-grid two">
+        <button class="btn btn-amber" onclick="startDueMistakeDrill()">1. 今日到期錯題複習</button>
+        <button class="btn btn-primary" onclick="startAllActiveMistakeDrill()">2. 全部待複習錯題連練</button>
+        <button class="btn btn-danger" onclick="startStubbornMaskDrill()">3. 頑固題「遮罩覆誦」</button>
+        <button class="btn btn-teal" onclick="startWeakestTopicBooster()">4. 最弱考點「舉一反三」</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">同考點弱點封鎖包（舉一反三）</span></div>
+      <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px;">
+        系統會自動把你答錯的考點＋主題庫中「同考點的變形題」打包特訓，徹底根治同類錯誤。
+      </p>
+      <div id="mkTopicBoosterList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">錯題小資料庫明細</span>
+        <button class="btn btn-outline btn-sm" onclick="exportMistakesCSV()">匯出錯題 CSV</button>
+      </div>
+      <div class="chip-wrap" id="mkFilterChips" style="margin-bottom:10px;">
+        <button class="chip active" onclick="setMistakeListFilter('active', this)">待複習</button>
+        <button class="chip" onclick="setMistakeListFilter('stubborn', this)">頑固(錯≧2)</button>
+        <button class="chip" onclick="setMistakeListFilter('mastered', this)">已畢業</button>
+        <button class="chip" onclick="setMistakeListFilter('tag:數字記錯', this)">數字記錯</button>
+        <button class="chip" onclick="setMistakeListFilter('tag:法條字眼看反', this)">法條看反</button>
+        <button class="chip" onclick="setMistakeListFilter('tag:漏看「非／錯誤」', this)">漏看否定</button>
+        <button class="chip" onclick="setMistakeListFilter('tag:觀念不懂', this)">觀念不懂</button>
+        <button class="chip" onclick="setMistakeListFilter('tag:計算粗心', this)">計算粗心</button>
+      </div>
+      <div id="mkListContainer"></div>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 4: 記憶字卡與速查表 ==================== -->
+  <section id="view-cards" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">弱點優先翻轉字卡</span>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-soft" id="fcModeFlipBtn" onclick="setCardMode('flip')">翻轉模式</button>
+          <button class="btn btn-sm btn-outline" id="fcModeTableBtn" onclick="setCardMode('table')">速查表</button>
+        </div>
+      </div>
+
+      <div id="fcFlipView">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; color:var(--muted);">
+          <span id="fcOrderHint">已依你的錯題弱點自動排序</span>
+          <span id="fcCounter">1 / 21</span>
+        </div>
+
+        <div class="fc-stage">
+          <div class="fc-card" id="fcCardEl" onclick="flipFlashcard()">
+            <div class="fc-face fc-front">
+              <div>
+                <span class="badge b-topic" id="fcTopicBadge">考點</span>
+                <span class="badge b-must hidden" id="fcWeakBadge">弱點優先</span>
+              </div>
+              <div class="fc-front-q" id="fcFrontText"></div>
+              <div class="fc-hint">點擊卡片翻面看標準與陷阱口訣</div>
+            </div>
+            <div class="fc-face fc-back">
+              <div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--green); margin-bottom:6px;">法定標準與核心重點</div>
+                <div id="fcBackText" style="font-size:0.92rem; white-space:pre-line;"></div>
+                <div style="margin-top:10px; padding:9px 10px; background:var(--amber-bg); color:var(--amber); border-radius:8px; font-size:0.84rem;">
+                  <strong>陷阱口訣：</strong><span id="fcTrapText"></span>
+                </div>
+              </div>
+              <div class="fc-hint" style="margin-top:8px;">點擊翻回正面</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="justify-content:space-between;">
+          <button class="btn btn-outline btn-sm" onclick="moveFlashcard(-1)">上一張</button>
+          <button class="btn btn-amber btn-sm" onclick="markFlashcard(false)">還不熟（下次優先）</button>
+          <button class="btn btn-success btn-sm" onclick="markFlashcard(true)">已熟記</button>
+          <button class="btn btn-outline btn-sm" onclick="moveFlashcard(1)">下一張</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="btn btn-soft btn-block btn-sm" onclick="launchDrillFromCurrentCard()">直接做此考點相關考題（舉一反三）</button>
+        </div>
+      </div>
+
+      <div id="fcTableView" class="hidden">
+        <input type="text" id="fcSearchInput" placeholder="搜尋關鍵字（如：8小時、霸凌、30人、每2年、18%）" oninput="renderFlashcardTable()" style="margin-bottom:10px;">
+        <div id="fcTableContainer" style="overflow-x:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 5: 儀表板、設定與通用題庫管理 ==================== -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">各單元熟練度儀表板</span></div>
+      <div id="dashUnitBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">最近模擬考成績紀錄</span></div>
+      <div id="dashSessionHistory"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">錯題畢業門檻與學習設定</span></div>
+      <div class="form-grid two" style="margin-bottom:10px;">
+        <div>
+          <label class="field-lbl">目標考試日期</label>
+          <input type="date" id="setExamDate" onchange="saveUserSettings()">
+        </div>
+        <div>
+          <label class="field-lbl">每日練題目標（題）</label>
+          <input type="number" id="setDailyGoal" min="10" max="300" step="10" onchange="saveUserSettings()">
+        </div>
+        <div>
+          <label class="field-lbl">錯題畢業門檻（連續答對幾次移出）</label>
+          <select id="setGradStreak" onchange="saveUserSettings()">
+            <option value="1">嚴格度低：連續答對 1 次即畢業</option>
+            <option value="2">標準推薦：連續答對 2 次畢業</option>
+            <option value="3">高強度：連續答對 3 次畢業</option>
+            <option value="5">地獄防遺忘：連續答對 5 次畢業</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">同考點特訓包題數</label>
+          <select id="setBoosterSize" onchange="saveUserSettings()">
+            <option value="10">10 題／組</option>
+            <option value="15">15 題／組</option>
+            <option value="20">20 題／組</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:700; font-size:0.9rem;">防同日假畢業（間隔 24 小時才計入下一次連對）</div>
+          <div style="font-size:0.78rem; color:var(--muted);">開啟後，同一天連續作答兩次同一題只計 1 次連對，需隔天再對才累計</div>
+        </div>
+        <input type="checkbox" id="setRequire24h" onchange="saveUserSettings()">
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:700; font-size:0.9rem;">選項順序亂數洗牌（防背 A/B/C/D 位置）</div>
+          <div style="font-size:0.78rem; color:var(--muted);">每次刷新題目自動打散四個選項順序</div>
+        </div>
+        <input type="checkbox" id="setShuffleOpts" onchange="saveUserSettings()">
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:700; font-size:0.9rem;">預設排除「乙級延伸」題</div>
+          <div style="font-size:0.78rem; color:var(--muted);">讓甲種衝刺班先專攻 1,288 題核心範圍</div>
+        </div>
+        <input type="checkbox" id="setExcludeExt" onchange="saveUserSettings()">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">通用題庫包管理（支援擴充其他考試）</span>
+        <button class="btn btn-primary btn-sm" onclick="openNewDeckModal()">＋ 新增題庫包</button>
+      </div>
+      <div id="settingsDeckList"></div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn btn-outline btn-sm" onclick="downloadBlankCSVTemplate()">下載標準 CSV 匯入範本</button>
+        <button class="btn btn-outline btn-sm" onclick="exportActiveDeckCSV()">匯出目前題庫 CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar">離線完整備份與換機還原</span></div>
+      <p style="font-size:0.84rem; color:var(--muted); margin:0 0 10px;">
+        所有資料均儲存於本機 IndexedDB 資料庫（免帳號、斷網可用）。建議每週匯出一次備份檔，換手機或清除瀏覽器前可完整還原錯題庫、筆記與自訂題庫包。
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" onclick="exportFullBackupJSON()">匯出完整備份 (.json)</button>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('backupFileInput').click()">從備份檔還原</button>
+        <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden" onchange="importFullBackupJSON(event)">
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 動態作答畫面（練題／錯題特訓／模擬考共用） ==================== -->
+  <section id="view-runner" class="hidden">
+    <div class="card">
+      <div class="quiz-topbar">
+        <div>
+          <strong id="runTitle">練習中</strong>
+          <span id="runCounter" style="margin-left:8px; font-size:0.86rem; color:var(--muted);">1 / 20</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="timer-pill hidden" id="runTimer">100:00</span>
+          <button class="btn btn-outline btn-sm" id="runExitBtn" onclick="exitRunner()">返回</button>
+          <button class="btn btn-danger btn-sm hidden" id="runSubmitExamBtn" onclick="confirmSubmitExam()">交卷</button>
+        </div>
+      </div>
+
+      <div id="runBadges"></div>
+      <div class="q-stem" id="runStem"></div>
+
+      <!-- 頑固題遮罩覆誦區 -->
+      <div id="runMaskBox" class="mask-box hidden">
+        <div style="font-weight:700; color:var(--amber); margin-bottom:6px;">頑固紅燈題｜主動回想訓練</div>
+        <div style="font-size:0.86rem; color:var(--slate); margin-bottom:12px;">先不看選項，在腦中說出關鍵數字或法條依據，再揭曉選項作答！</div>
+        <button class="btn btn-amber btn-sm" onclick="revealMaskOptions()">我想好了，顯示四個選項</button>
+      </div>
+
+      <div class="opt-list" id="runOptions"></div>
+
+      <!-- 即時解析與錯因標籤區（非模擬考模式顯示） -->
+      <div id="runExplainWrap" class="hidden"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
+        <div class="btn-row">
+          <button class="btn btn-outline btn-sm" id="runPrevBtn" onclick="moveRunner(-1)">上一題</button>
+          <button class="btn btn-outline btn-sm hidden" id="runFlagBtn" onclick="toggleExamFlag()">標記</button>
+        </div>
+        <button class="btn btn-primary btn-sm" id="runNextBtn" onclick="moveRunner(1)">下一題</button>
+      </div>
+    </div>
+
+    <!-- 模擬考進度格 -->
+    <div class="card hidden" id="runExamGridCard">
+      <div style="display:flex; justify-content:space-between; font-size:0.84rem; color:var(--muted);">
+        <strong>答題總覽（藍＝已答｜橘點＝標記）</strong>
+        <span id="runExamStat"></span>
+      </div>
+      <div class="q-grid" id="runExamGrid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 測驗／模考結算頁 ==================== -->
+  <section id="view-result" class="hidden">
+    <div class="card">
+      <div class="card-title"><span class="card-title-bar" id="resTitle">本次結算診斷</span></div>
+      <div id="resBanner" style="margin-bottom:12px;"></div>
+      <div class="kpi-grid four" id="resKpis"></div>
+      <div id="resUnitBreakdown" style="margin-top:12px;"></div>
+      <div class="btn-row" style="margin-top:14px;">
+        <button class="btn btn-primary btn-sm" id="resRetryBtn">再練一輪</button>
+        <button class="btn btn-amber btn-sm" onclick="switchTab('mistakes')">前往錯題小庫加強</button>
+        <button class="btn btn-outline btn-sm" onclick="switchTab('home')">回首頁</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span class="card-title-bar">錯題與詳解檢討</span>
+        <label style="font-size:0.82rem; font-weight:600; display:flex; align-items:center; gap:5px;">
+          <input type="checkbox" id="resOnlyWrong" checked onchange="renderResultReview()"> 只看答錯
+        </label>
+      </div>
+      <div id="resReviewList"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 動態計算無限練畫面 ==================== -->
+  <section id="view-calc" class="hidden">
+    <div class="card">
+      <div class="quiz-topbar">
+        <div>
+          <strong>動態計算無限練</strong>
+          <span id="calcStatLbl" style="margin-left:8px; font-size:0.84rem; color:var(--navy); font-weight:700;">0 / 0</span>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="switchTab('practice')">返回</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <select id="calcTypeSel" onchange="nextCalcQ()">
+          <option value="ALL">全部計算題型隨機混合</option>
+          <option value="FR">FR 失能傷害頻率（輕傷害陷阱＋無條件捨去）</option>
+          <option value="SR">SR 失能傷害嚴重率（6,000日＋扣頭尾日期）</option>
+          <option value="FSI">FSI 綜合傷害指數</option>
+          <option value="HOURS">總經歷工時加減</option>
+          <option value="FIRSTAID">多班次急救人員法定配置</option>
+          <option value="TRAIN">新進勞工安全衛生訓練時數疊加</option>
+        </select>
+      </div>
+      <div id="calcBody"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom 5-Tab Navigation -->
+<nav class="bottom-nav">
+  <button class="bnav-btn active" data-tab="home" onclick="switchTab('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    <span>今日</span>
+  </button>
+  <button class="bnav-btn" data-tab="practice" onclick="switchTab('practice')">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 15l3 3-3 3"/></svg>
+    <span>練題</span>
+  </button>
+  <button class="bnav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
+    <svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    <span>錯題庫</span>
+    <span class="bnav-badge hidden" id="navMistakeBadge">0</span>
+  </button>
+  <button class="bnav-btn" data-tab="cards" onclick="switchTab('cards')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
+    <span>字卡</span>
+  </button>
+  <button class="bnav-btn" data-tab="settings" onclick="switchTab('settings')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>設定</span>
+  </button>
+</nav>
+
+<!-- 通用 Modal -->
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="./default_deck.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
